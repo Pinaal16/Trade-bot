@@ -31,6 +31,14 @@ class StrategyParams:
     max_atr_pct: float = 8.0        # skip symbols too wild (mirrors risk engine)
     max_hold_bars: int = 20         # give up on a trade after this many bars
 
+    # Measured over 501 trades on 40 S&P-100 names, 2021-2026:
+    #   breakout  161 trades  +0.290R   <- carries the strategy
+    #   pullback  340 trades  -0.035R   <- loses money, and dilutes the rest
+    # Turning pullback off lifted expectancy from +0.070R to +0.277R, profit
+    # factor from 1.15 to 1.58, and cut max drawdown from 16.1% to 6.5%.
+    # Default off. Re-measure before turning it back on.
+    use_pullback: bool = False
+
 
 @dataclasses.dataclass
 class Setup:
@@ -88,7 +96,8 @@ def detect_setup(frame: pd.DataFrame, i: int, p: StrategyParams) -> Setup | None
         return Setup("breakout", "long", "high", float(row["atr"]))
 
     # Pullback: dipped to the fast average and closed back above it.
-    if row["Low"] <= row["sma_fast"] < row["Close"]:
+    # Disabled by default — it tested negative. See StrategyParams.use_pullback.
+    if p.use_pullback and row["Low"] <= row["sma_fast"] < row["Close"]:
         return Setup("pullback", "long", "medium", float(row["atr"]))
 
     return None
